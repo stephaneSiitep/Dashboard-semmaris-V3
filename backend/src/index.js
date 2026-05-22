@@ -1795,6 +1795,7 @@ app.post('/ingest/hyperviseur', requireIngestKey, (req, res) => {
     const { equipment_id, hostname, ip, esxi_version, vendor, model,
             cpu_usage_pct, memory_usage_pct, memory_total_gb, memory_used_gb,
             vm_total, vm_running, vm_stopped, vm_suspended,
+            vms,
             uptime_days, cpu_sockets, cpu_cores_total, cpu_mhz,
             datastores, status } = req.body || {};
 
@@ -1827,6 +1828,7 @@ app.post('/ingest/hyperviseur', requireIngestKey, (req, res) => {
       vm_running: vm_running || 0,
       vm_stopped: vm_stopped || 0,
       vm_suspended: vm_suspended || 0,
+      vms: Array.isArray(vms) ? vms.slice(0, 100) : [],
       uptime_days: uptime_days || 0,
       cpu_sockets: cpu_sockets || 1,
       cpu_cores_total: cpu_cores_total || 0,
@@ -1852,7 +1854,7 @@ app.post('/ingest/storage', requireIngestKey, (req, res) => {
     const { equipment_id, name, ip, model, serial_number,
             health, overall_status,
             capacity_total_tb, capacity_used_tb, capacity_free_tb,
-            controllers, disks_total, disks_ok, disks_failed, disks_rebuilding,
+            controllers, disks_total, disks_ok, disks_failed, disks_rebuilding, disks_detail,
             pools, volumes_count, snapshots_count,
             firmware_version, uptime_hours } = req.body || {};
 
@@ -1890,6 +1892,7 @@ app.post('/ingest/storage', requireIngestKey, (req, res) => {
       disks_ok: disks_ok || 0,
       disks_failed: disks_failed || 0,
       disks_rebuilding: disks_rebuilding || 0,
+      disks_detail: Array.isArray(disks_detail) ? disks_detail : [],
       pools: pools || [],
       volumes_count: volumes_count || 0,
       snapshots_count: snapshots_count || 0,

@@ -7,7 +7,7 @@ import Layout from './ui/Layout'
 import Home from './views/Home'
 import Equipment from './views/Equipment'
 import Stats from './views/Stats'
-import SafeKit from './views/SafeKit'
+import PcaPra from './views/PcaPra'
 import VMware from './views/VMware'
 import Storage from './views/Storage'
 import Bandwidth from './views/Bandwidth'
@@ -75,7 +75,7 @@ function App() {
             <Route path="servers" element={<Servers/>} />
             <Route path="equipements" element={<Equipment/>} />
             <Route path="stats" element={<Stats/>} />
-            <Route path="safekit" element={<SafeKit/>} />
+            <Route path="pca-pra" element={<PcaPra/>} />
             <Route path="vmware" element={<VMware/>} />
             <Route path="stockage" element={<Storage/>} />
             <Route path="bande-passante" element={<Bandwidth/>} />

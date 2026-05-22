@@ -140,6 +140,20 @@ function Collect-SeagateREST {
         $disksFailed   = ($allDisks | Where-Object { $_.health -ne "OK" -and $_.health -ne "N/A" }).Count
         $disksRebuilding = ($allDisks | Where-Object { $_.state -like "*REGEN*" -or $_.state -like "*REBUILD*" }).Count
 
+        # Détail par slot disque pour la cartographie dans l'UI
+        $disksDetail = $allDisks | ForEach-Object {
+            $d = $_
+            @{
+                slot     = $d.location ?? $d.'enclosure-id'
+                health   = $d.health
+                state    = $d.state
+                type     = $d.'drive-type' ?? $d.type
+                model    = $d.model
+                size_gb  = [math]::Round(($d.'total-size-numeric' ?? 0) / 1024, 0)
+                serial   = $d.'serial-number'
+            }
+        }
+
         # 5. Contrôleurs
         $ctrlInfo = Invoke-RestMethod -Uri "$baseUrl/api/show/controllers" `
             -Headers $apiHeaders -TimeoutSec 10
@@ -178,6 +192,7 @@ function Collect-SeagateREST {
             disks_ok           = $disksOk
             disks_failed       = $disksFailed
             disks_rebuilding   = $disksRebuilding
+            disks_detail       = $disksDetail
             pools              = $poolsForUI
             volumes_count      = $volumes.Count
         }

@@ -61,7 +61,7 @@ const menuFull = [
     )
   },
   {
-    to: '/safekit',
+    to: '/pca-pra',
     label: 'PCA / PRA',
     icon: (
       <svg style={{width: '20px', height: '20px'}} fill="white" viewBox="0 0 24 24">

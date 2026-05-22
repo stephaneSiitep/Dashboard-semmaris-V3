@@ -3,6 +3,8 @@ import React from 'react'
 const API = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 const authHeader = () => ({ 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` })
 
+const STALE_THRESHOLD_MINUTES = 15
+
 const IconVM = ({ size = 24 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
     stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -40,6 +42,14 @@ const IconStorage = ({ size = 20 }) => (
   </svg>
 )
 
+const IconWarning = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+    <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+  </svg>
+)
+
 function GaugeBar({ value, label, color }) {
   const pct = Math.min(Math.max(value || 0, 0), 100)
   const barColor = pct >= 90 ? '#ef4444' : pct >= 70 ? '#f59e0b' : color || '#10b981'
@@ -62,8 +72,7 @@ function StatusBadge({ status }) {
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: '5px',
       padding: '3px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: '600',
-      backgroundColor: isUp ? '#dcfce7' : '#fee2e2',
-      color: isUp ? '#16a34a' : '#dc2626'
+      backgroundColor: isUp ? '#dcfce7' : '#fee2e2', color: isUp ? '#16a34a' : '#dc2626'
     }}>
       <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: isUp ? '#16a34a' : '#dc2626', display: 'inline-block' }} />
       {isUp ? 'En ligne' : 'Hors ligne'}
@@ -71,10 +80,94 @@ function StatusBadge({ status }) {
   )
 }
 
+function StaleDataBanner({ lastAt }) {
+  if (!lastAt) return null
+  const age = (Date.now() - new Date(lastAt).getTime()) / 60000
+  if (age <= STALE_THRESHOLD_MINUTES) return null
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px',
+      background: '#fef3c7', borderRadius: '6px', border: '1px solid #fde68a',
+      fontSize: '12px', color: '#92400e', marginBottom: '12px'
+    }}>
+      <IconWarning />
+      Données périmées — dernière collecte il y a {Math.round(age)} min. Vérifiez que CollectHyperviseurInfo.ps1 tourne.
+    </div>
+  )
+}
+
+// Indicateur de statut VM avec couleur par état
+function VMStateBadge({ state }) {
+  const s = (state || '').toLowerCase()
+  const isPoweredOn = s === 'poweredon' || s === 'running' || s === 'on'
+  const isSuspended = s === 'suspended'
+  const color = isPoweredOn ? '#16a34a' : isSuspended ? '#d97706' : '#6b7280'
+  const bg = isPoweredOn ? '#dcfce7' : isSuspended ? '#fef3c7' : '#f3f4f6'
+  const label = isPoweredOn ? 'Active' : isSuspended ? 'Suspendue' : 'Arrêtée'
+  return (
+    <span style={{ padding: '2px 7px', borderRadius: '4px', fontSize: '10px', fontWeight: '600', color, backgroundColor: bg }}>
+      {label}
+    </span>
+  )
+}
+
+function VMList({ vms }) {
+  const [showAll, setShowAll] = React.useState(false)
+  if (!vms || vms.length === 0) return null
+
+  const displayed = showAll ? vms : vms.slice(0, 10)
+
+  return (
+    <div style={{ padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e5e7eb', marginBottom: '20px' }}>
+      <div style={{ fontWeight: '600', color: '#374151', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <IconVM size={16} /> Liste des machines virtuelles ({vms.length})
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        {displayed.map((vm, i) => (
+          <div key={i} style={{
+            display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px',
+            backgroundColor: 'white', borderRadius: '6px', border: '1px solid #e5e7eb'
+          }}>
+            <span style={{ flex: 1, fontSize: '13px', fontWeight: '500', color: '#1f2937', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {vm.name}
+            </span>
+            {vm.memory_mb > 0 && (
+              <span style={{ fontSize: '11px', color: '#9ca3af', flexShrink: 0 }}>
+                {(vm.memory_mb / 1024).toFixed(0)} GB
+              </span>
+            )}
+            {vm.cpu_count > 0 && (
+              <span style={{ fontSize: '11px', color: '#9ca3af', flexShrink: 0 }}>
+                {vm.cpu_count} vCPU
+              </span>
+            )}
+            <VMStateBadge state={vm.state} />
+          </div>
+        ))}
+      </div>
+      {vms.length > 10 && (
+        <button
+          onClick={() => setShowAll(s => !s)}
+          style={{
+            marginTop: '8px', width: '100%', padding: '6px', fontSize: '12px',
+            border: '1px solid #e5e7eb', borderRadius: '6px', background: 'white',
+            cursor: 'pointer', color: '#6b7280'
+          }}
+        >
+          {showAll ? 'Voir moins' : `Voir les ${vms.length - 10} autres VMs`}
+        </button>
+      )}
+    </div>
+  )
+}
+
 function HyperviseurCard({ host, onSelect, isSelected }) {
   const info = host.info_json || {}
   const vmRunning = info.vm_running || 0
   const vmTotal = info.vm_total || 0
+  const isStale = host.last_info_at
+    ? (Date.now() - new Date(host.last_info_at).getTime()) / 60000 > STALE_THRESHOLD_MINUTES
+    : false
 
   return (
     <div
@@ -82,12 +175,16 @@ function HyperviseurCard({ host, onSelect, isSelected }) {
       style={{
         background: 'white', border: `2px solid ${isSelected ? '#dc2626' : '#e5e7eb'}`,
         borderRadius: '12px', padding: '20px', cursor: 'pointer',
-        transition: 'all 0.2s', boxShadow: isSelected ? '0 4px 12px rgba(220,38,38,0.15)' : '0 1px 3px rgba(0,0,0,0.08)'
+        transition: 'all 0.2s',
+        boxShadow: isSelected ? '0 4px 12px rgba(220,38,38,0.15)' : '0 1px 3px rgba(0,0,0,0.08)'
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
         <div>
-          <div style={{ fontWeight: '700', fontSize: '15px', color: '#1f2937', marginBottom: '2px' }}>{host.name}</div>
+          <div style={{ fontWeight: '700', fontSize: '15px', color: '#1f2937', marginBottom: '2px' }}>
+            {host.name}
+            {isStale && <span style={{ marginLeft: '6px', fontSize: '11px', color: '#f59e0b' }}>⚠</span>}
+          </div>
           <div style={{ fontSize: '12px', color: '#6b7280', fontFamily: 'monospace' }}>{host.ip}</div>
           {info.esxi_version && (
             <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>ESXi {info.esxi_version}</div>
@@ -120,10 +217,11 @@ function HyperviseurCard({ host, onSelect, isSelected }) {
 function HyperviseurDetail({ host }) {
   const info = host.info_json || {}
   const datastores = info.datastores || []
+  const vms = info.vms || []
 
   return (
     <div style={{ background: 'white', borderRadius: '12px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <div>
           <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>{host.name}</h2>
           <div style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>{host.ip} — {host.model || 'VMware ESXi'}</div>
@@ -131,7 +229,9 @@ function HyperviseurDetail({ host }) {
         <StatusBadge status={host.ping_status} />
       </div>
 
-      {/* Métriques CPU / RAM */}
+      <StaleDataBanner lastAt={host.last_info_at} />
+
+      {/* CPU / RAM */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
         <div style={{ padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e5e7eb' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', color: '#374151', fontWeight: '600' }}>
@@ -154,7 +254,7 @@ function HyperviseurDetail({ host }) {
         </div>
       </div>
 
-      {/* Machines virtuelles */}
+      {/* Compteurs VMs */}
       <div style={{ padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e5e7eb', marginBottom: '20px' }}>
         <div style={{ fontWeight: '600', color: '#374151', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <IconVM size={18} /> Machines Virtuelles ({info.vm_total || 0})
@@ -172,6 +272,9 @@ function HyperviseurDetail({ host }) {
           ))}
         </div>
       </div>
+
+      {/* Liste des VMs individuelles (si collectées) */}
+      <VMList vms={vms} />
 
       {/* Datastores */}
       {datastores.length > 0 && (
@@ -208,6 +311,8 @@ export default function VMware() {
   const [hosts, setHosts] = React.useState([])
   const [selected, setSelected] = React.useState(null)
   const [loading, setLoading] = React.useState(true)
+  // Ref pour ne sélectionner le premier host qu'une seule fois au chargement initial
+  const initialSelectDone = React.useRef(false)
 
   const fetchHosts = React.useCallback(async () => {
     try {
@@ -216,14 +321,18 @@ export default function VMware() {
       if (res.ok) {
         const data = await res.json()
         setHosts(Array.isArray(data) ? data : [])
-        if (!selected && data.length > 0) setSelected(data[0])
+        // Sélection initiale uniquement au premier chargement
+        if (!initialSelectDone.current && data.length > 0) {
+          setSelected(data[0])
+          initialSelectDone.current = true
+        }
       }
     } catch (e) {
       console.error('Erreur chargement hyperviseurs:', e)
     } finally {
       setLoading(false)
     }
-  }, [selected])
+  }, []) // Pas de dépendance sur `selected` — évite le redémarrage du timer à chaque clic
 
   React.useEffect(() => {
     fetchHosts()
@@ -239,7 +348,7 @@ export default function VMware() {
     return (
       <div className="home-wrap">
         <h1 className="page-title">VMware — Hyperviseurs</h1>
-        <div className="loading-message"><p>🔄 Chargement des hyperviseurs...</p></div>
+        <div className="loading-message"><p>Chargement des hyperviseurs...</p></div>
       </div>
     )
   }
@@ -252,8 +361,8 @@ export default function VMware() {
           <IconVM size={64} />
           <p style={{ fontSize: '18px', marginTop: '16px', fontWeight: '600' }}>Aucun hyperviseur configuré</p>
           <p style={{ fontSize: '14px', marginTop: '8px' }}>
-            Ajoutez des ESXi hosts via l'onglet Équipements (type : Hyperviseur)<br />
-            ou via le script <code>CollectHyperviseurInfo.ps1</code>
+            Ajoutez des ESXi hosts via le Panel Admin (type : Hyperviseur)<br />
+            puis lancez <code>CollectHyperviseurInfo.ps1</code>
           </p>
         </div>
       </div>

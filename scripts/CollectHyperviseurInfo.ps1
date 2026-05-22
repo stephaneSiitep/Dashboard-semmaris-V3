@@ -99,6 +99,19 @@ function Collect-VMHost {
         $vmSuspended = ($vms | Where-Object { $_.PowerState -eq "Suspended" }).Count
         $vmTotal     = $vms.Count
 
+        # Détail des VMs individuelles (nom, état, ressources) — 100 VMs max
+        $vmList = @()
+        $vms | Select-Object -First 100 | ForEach-Object {
+            $vm = $_
+            $vmList += @{
+                name       = $vm.Name
+                state      = $vm.PowerState.ToString()
+                memory_mb  = [int]$vm.MemoryMB
+                cpu_count  = [int]$vm.NumCpu
+                guest_os   = $vm.Guest.OSFullName
+            }
+        }
+
         # Datastores
         $datastores = @()
         Get-Datastore -VMHost $VMHost -ErrorAction SilentlyContinue | ForEach-Object {
@@ -134,6 +147,7 @@ function Collect-VMHost {
             vm_running      = $vmRunning
             vm_stopped      = $vmStopped
             vm_suspended    = $vmSuspended
+            vms             = $vmList
             uptime_days     = $uptimeDays
             cpu_sockets     = $hardware.NumCpuPkgs
             cpu_cores_total = $hardware.NumCpuCores
