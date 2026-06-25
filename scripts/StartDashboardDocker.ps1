@@ -1,10 +1,10 @@
 ﻿# StartDashboardDocker.ps1 - Lance Docker Compose pour le dashboard
-$projectRoot = "C:\Users\Axone\Documents\Dashboard-Semmaris-Base-Propre"
+$projectRoot = Split-Path -Parent $PSScriptRoot
 $logFile = Join-Path $projectRoot "logs\docker-startup.log"
 $maxRetries = 10
 $retryDelay = 30
 
-# CrÃ©er le dossier logs
+# Créer le dossier logs
 $logsDir = Join-Path $projectRoot "logs"
 if (-not (Test-Path $logsDir)) {
     New-Item -ItemType Directory -Path $logsDir -Force | Out-Null
@@ -61,8 +61,8 @@ docker-compose up -d 2>&1 | Out-File -FilePath $logFile -Append -Encoding UTF8
 
 if ($LASTEXITCODE -eq 0) {
     Write-Log "Dashboard dÃ©marrÃ© avec succÃ¨s!"
-    Write-Log "Frontend: http://10.8.11.230:5173"
-    Write-Log "Backend API: http://10.8.11.230:4000"
+    Write-Log "Frontend: http://localhost:5173"
+    Write-Log "Backend API: http://localhost:4000"
 } else {
     Write-Log "ERREUR lors du dÃ©marrage des conteneurs (code: $LASTEXITCODE)"
     exit 1
